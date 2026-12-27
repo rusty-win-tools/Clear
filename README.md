@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/images/banner.svg" width="100%" alt="Clear space map illustration: videos take up 45 GiB of a 100 GiB folder"></p>
 <h1 align="center"><img src="docs/images/icon.svg" width="40" height="40" align="middle" alt=""> Clear</h1>
 <p align="center">See where your disk space went and decide what to keep, one file at a time.</p>
-<p align="center"><a href="https://github.com/rusty-win-tools/Clear/actions/workflows/windows.yml?query=branch%3Amain">Windows downloads</a> &middot; <a href="#read-the-map">Space map</a> &middot; <a href="#before-you-recycle">File safety</a> &middot; <a href="#build-from-source">Build</a></p>
+<p align="center"><a href="https://github.com/rusty-win-tools/Clear/releases/latest">Windows downloads</a> &middot; <a href="#read-the-map">Space map</a> &middot; <a href="#before-you-recycle">File safety</a> &middot; <a href="#build-from-source">Build</a></p>
 
 Clear is a native Rust storage explorer for Windows 10 and 11. It scans a
 folder or drive on demand. Scanning is read-only, needs no indexing service
@@ -9,10 +9,11 @@ and can be cancelled at any time.
 
 ## Get Clear
 
-Sign in with repository access, open the newest successful
-[Windows build](https://github.com/rusty-win-tools/Clear/actions/workflows/windows.yml?query=branch%3Amain)
-and scroll to **Artifacts**. Pick `Clear-windows-x64.zip` for Intel or AMD,
-or `Clear-windows-arm64.zip` for Windows on Arm. Extract it and run `Clear.exe`.
+Sign in with repository access and download the portable ZIP for
+[Intel or AMD (x64)](https://github.com/rusty-win-tools/Clear/releases/latest/download/Clear-windows-x64.zip)
+or [Windows on Arm (ARM64)](https://github.com/rusty-win-tools/Clear/releases/latest/download/Clear-windows-arm64.zip).
+Extract it and open `Clear.exe`. The [latest release](https://github.com/rusty-win-tools/Clear/releases/latest)
+also includes standalone executables and `SHA256SUMS.txt`.
 
 Start with **Scan folder** or drop a folder onto the window. For a whole drive,
 use **Drives**. You can also start a scan from PowerShell:
@@ -68,5 +69,7 @@ executable in `dist\Clear-windows-<arch>.zip`. The UI crate is included.
 
 For a cross-build, install the matching MSVC libraries and Rust target, then
 pass `-Architecture arm64` or `-Architecture x64`. Cross-builds compile tests
-without running them. Each push to `main` builds and tests both architectures
-on native Windows runners in GitHub Actions.
+without running them. GitHub Actions checks pull requests and `main` on both
+native architectures. Passing `main` builds publish a versioned GitHub Release.
+[Microsoft Store packaging and submission](https://github.com/rusty-win-tools/Clear/blob/main/store/README.md)
+use the same verified binaries.
