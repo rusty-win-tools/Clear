@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 336" width="1200" height="336" font-family="Segoe UI, Arial, sans-serif" fill="#f0f5fc">
+  <title>Clear space map</title>
+  <desc>An example 100 GiB folder split by size into videos, projects, pictures and other files.</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2="1">
+      <stop stop-color="#164269"/><stop offset=".55" stop-color="#122541"/><stop offset="1" stop-color="#165572"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="336" rx="24" fill="url(#sky)"/>
+  <path d="M0 61h236v275M0 170h141V0M925 0v336m0-143h275M1075 0v336m0-231h125" fill="none" stroke="#6ec7ff" stroke-width="2" stroke-opacity=".25"/>
+  <rect x="70" y="28" width="1060" height="280" rx="20" fill="#090e17" stroke="#457496"/>
+  <path d="M101 49h29v29h-29zM101 63h29m-14 0v15" stroke="#6ec7ff" stroke-width="2.6" stroke-linejoin="round" fill="none"/>
+  <text x="150" y="71" font-size="24" font-weight="600">Clear</text>
+  <text x="234" y="70" font-size="19" fill="#a9bad0">Space map</text>
+  <text x="1104" y="70" font-size="19" fill="#a9bad0" text-anchor="end">100 GiB</text>
+  <rect x="96" y="96" width="445" height="186" rx="12" fill="#154974" stroke="#6ec7ff" stroke-width="2"/>
+  <rect x="549" y="96" width="295" height="186" rx="12" fill="#423571"/>
+  <rect x="852" y="96" width="252" height="120" rx="12" fill="#174e49"/>
+  <rect x="852" y="224" width="252" height="58" rx="12" fill="#513b2d"/>
+  <g font-size="23" font-weight="600">
+    <text x="120" y="141">Videos</text><text x="573" y="141">Projects</text>
+    <text x="876" y="139">Pictures</text><text x="876" y="261">Other</text>
+  </g>
+  <g font-size="21">
+    <text x="120" y="177" fill="#b4e4ff">45 GiB</text><text x="573" y="177" fill="#d1c3ff">30 GiB</text>
+    <text x="876" y="175" fill="#a5efda">17 GiB</text><text x="1080" y="261" fill="#ffd19e" text-anchor="end">8 GiB</text>
+  </g>
+</svg>
