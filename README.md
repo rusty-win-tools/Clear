@@ -1,5 +1,5 @@
 <p align="center"><img src="docs/images/banner.svg" width="100%" alt="Clear space map illustration: videos take up 45 GiB of a 100 GiB folder"></p>
-<h1 align="center">Clear</h1>
+<h1 align="center"><img src="docs/images/icon.svg" width="40" height="40" align="middle" alt=""> Clear</h1>
 <p align="center">See where your disk space went and decide what to keep, one file at a time.</p>
 <p align="center"><a href="https://github.com/rusty-win-tools/Clear/actions/workflows/windows.yml?query=branch%3Amain">Windows downloads</a> &middot; <a href="#read-the-map">Space map</a> &middot; <a href="#before-you-recycle">File safety</a> &middot; <a href="#build-from-source">Build</a></p>
 
