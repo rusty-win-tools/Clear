@@ -1,19 +1,26 @@
 <p align="center"><img src="docs/images/banner.svg" width="100%" alt="Clear space map illustration: videos take up 45 GiB of a 100 GiB folder"></p>
-<h1 align="center"><img src="docs/images/icon.svg" width="40" height="40" align="middle" alt=""> Clear</h1>
+<h1 align="center"><img src="docs/images/icon.svg" width="40" height="40" align="middle" alt=""> Rusty Clear</h1>
 <p align="center">See where your disk space went and decide what to keep, one file at a time.</p>
-<p align="center"><a href="https://github.com/rusty-win-tools/Clear/releases/latest">Windows downloads</a> &middot; <a href="#read-the-map">Space map</a> &middot; <a href="#before-you-recycle">File safety</a> &middot; <a href="#build-from-source">Build</a></p>
+<p align="center"><a href="#windows-downloads">Install</a> &middot; <a href="#read-the-map">Read the map</a> &middot; <a href="#before-you-recycle">Before you recycle</a> &middot; <a href="#scan-limits-and-privacy">Privacy</a> &middot; <a href="#build-from-source">Build</a> &middot; <a href="https://github.com/rusty-win-tools/Clear/blob/main/docs/images/icon.ico?raw=true">Windows icon</a></p>
 
 Clear is a native Rust storage explorer for Windows 10 and 11. It scans a
 folder or drive on demand. Scanning is read-only, needs no indexing service
 and can be cancelled at any time.
 
-## Get Clear
+## Windows downloads
 
-Sign in with repository access and download the portable ZIP for
-[Intel or AMD (x64)](https://github.com/rusty-win-tools/Clear/releases/latest/download/Clear-windows-x64.zip)
-or [Windows on Arm (ARM64)](https://github.com/rusty-win-tools/Clear/releases/latest/download/Clear-windows-arm64.zip).
-Extract it and open `Clear.exe`. The [latest release](https://github.com/rusty-win-tools/Clear/releases/latest)
-also includes standalone executables and `SHA256SUMS.txt`.
+Sign in to GitHub with access to this repository. Check **Settings > System > About > System type** if you're unsure which file to use.
+
+| Your PC | Installer | Portable |
+| --- | --- | --- |
+| Intel or AMD (x64) | [Install x64](https://github.com/rusty-win-tools/Clear/releases/latest/download/Clear-windows-x64.msi) | [x64 ZIP](https://github.com/rusty-win-tools/Clear/releases/latest/download/Clear-windows-x64.zip) |
+| Windows on Arm (ARM64) | [Install ARM64](https://github.com/rusty-win-tools/Clear/releases/latest/download/Clear-windows-arm64.msi) | [ARM64 ZIP](https://github.com/rusty-win-tools/Clear/releases/latest/download/Clear-windows-arm64.zip) |
+
+- **Installer:** Close the app before updating. Run the MSI, then open **Rusty Clear** from Start. It installs for your account only. Uninstall in **Settings > Apps** without removing your data or portable copies.
+- **Portable:** Extract the ZIP to a folder and run `Clear.exe`. No setup is required.
+
+The [latest release](https://github.com/rusty-win-tools/Clear/releases/latest) includes standalone executables and checksums.
+To check a download, compare its `Get-FileHash` result in PowerShell with the entry for that filename in `SHA256SUMS.txt` (portable files) or `MSI-SHA256SUMS.txt` (installers).
 
 Start with **Scan folder** or drop a folder onto the window. For a whole drive,
 use **Drives**. You can also start a scan from PowerShell:
@@ -73,3 +80,16 @@ without running them. GitHub Actions checks pull requests and `main` on both
 native architectures. Passing `main` builds publish a versioned GitHub Release.
 [Microsoft Store packaging and submission](https://github.com/rusty-win-tools/Clear/blob/main/store/README.md)
 use the same verified binaries.
+
+### Build the Windows installer
+
+From the repository root in PowerShell 7.3 or later, with the .NET 8 SDK or newer:
+
+```powershell
+.\release.ps1 -Architecture x64
+.\installer\build.ps1 -Architecture x64
+```
+
+Use `arm64` in both commands for Windows on Arm. The installer script restores WiX 5.0.2
+in a temporary folder and checks the packaged executable against the ZIP before writing
+the MSI to `dist`.
