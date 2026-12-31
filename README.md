@@ -9,7 +9,7 @@ and can be cancelled at any time.
 
 ## Windows downloads
 
-Sign in to GitHub with access to this repository. Check **Settings > System > About > System type** if you're unsure which file to use.
+Choose the download that matches **Settings > System > About > System type**. No GitHub account is required.
 
 | Your PC | Installer | Portable |
 | --- | --- | --- |
@@ -20,7 +20,9 @@ Sign in to GitHub with access to this repository. Check **Settings > System > Ab
 - **Portable:** Extract the ZIP to a folder and run `Clear.exe`. No setup is required.
 
 The [latest release](https://github.com/rusty-win-tools/Clear/releases/latest) includes standalone executables and checksums.
-To check a download, compare its `Get-FileHash` result in PowerShell with the entry for that filename in `SHA256SUMS.txt`.
+To verify an MSI, ZIP or EXE, open PowerShell in your download folder and run
+`Get-FileHash .\Clear-windows-x64.msi -Algorithm SHA256`, replacing the filename with yours.
+Compare the hash with the entry for that filename in `SHA256SUMS.txt` from the same release.
 
 Start with **Scan folder** or drop a folder onto the window. For a whole drive,
 use **Drives**. You can also start a scan from PowerShell:
@@ -95,7 +97,7 @@ pass `-Architecture arm64` or `-Architecture x64`. Cross-builds compile tests
 without running them. GitHub Actions checks pull requests and `main` on both
 native architectures. Passing `main` builds publish a versioned GitHub Release.
 [Microsoft Store packaging and submission](https://github.com/rusty-win-tools/Clear/blob/main/store/README.md)
-use the same verified binaries.
+are paused.
 
 ### Build the Windows installer
 
