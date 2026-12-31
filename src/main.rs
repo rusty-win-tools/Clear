@@ -224,9 +224,9 @@ impl Clear {
         let columns = ((ui.available_width() / 310.).floor() as usize).max(1);
         ScrollArea::vertical().show(ui, |ui| {
             for volumes in self.volumes.chunks(columns) {
-                ui.columns(volumes.len(), |cols| {
+                p::card_row(ui, t, columns, |cols| {
                     for (volume, col) in volumes.iter().zip(cols) {
-                        p::panel(col, t, |ui| {
+                        col.scope(|ui| {
                             let used = volume.total.saturating_sub(volume.free);
                             let fraction = used as f32 / volume.total as f32;
                             ui.horizontal(|ui| {
