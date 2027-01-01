@@ -10,6 +10,28 @@ namespace RustyPreview;
 
 public sealed partial class MainWindow
 {
+    private static TextBlock ScanNote(string text)
+    {
+        var block = Caption(text);
+        block.TextWrapping = TextWrapping.Wrap;
+        block.TextTrimming = TextTrimming.None;
+        return block;
+    }
+
+    private static Grid FileLine(string glyph, FrameworkElement name, string? detail, string size,
+        FrameworkElement commands, bool header = false)
+    {
+        var length = RustyUi.Cell(size, numeric: true, muted: header);
+        var fields = detail == null
+            ? RustyUi.Cells((name, 4), (length, 1.25))
+            : RustyUi.Cells((name, 3.5), (RustyUi.Cell(detail, numeric: true, muted: true), 1.15), (length, 1.35));
+        commands.HorizontalAlignment = HorizontalAlignment.Right;
+        var row = Row(new FontIcon { Glyph = glyph, Width = 16, FontSize = 16 }, fields,
+            new Grid { MinWidth = 128, Children = { commands } });
+        row.Padding = new Thickness(8, 5, 8, 5);
+        return row;
+    }
+
     private void BuildPages()
     {
         int generation = 0, marks = 0;
@@ -170,35 +192,52 @@ public sealed partial class MainWindow
         AddBrowser("Duplicates", "\uE8C8", "copies");
         AddBrowser("Review", "\uE9D5", "review");
 
-        var drives = new StackPanel { Spacing = 10 };
+        var drives = new StackPanel { Spacing = 12, Padding = new(0, 0, 8, 4) };
         async Task ReadDrives()
         {
             if (running) return;
             var volumes = await CallAsync(new { op = "volumes" });
             drives.Children.Clear();
-            drives.Children.Add(Caption("Removable drives can be scanned but are always read-only in Clear."));
+            if (volumes.GetArrayLength() == 0)
+            {
+                drives.Children.Add(RustyUi.Empty("\uEDA2", "No local drives available",
+                    "Connect a drive and read capacities again."));
+                return;
+            }
+            drives.Children.Add(ScanNote("A drive scan starts only after confirmation. Removable drives are always read-only in Clear."));
+            var cards = new List<FrameworkElement>();
             foreach (var volume in volumes.EnumerateArray())
             {
                 string path = volume.GetProperty("path").GetString()!;
-                var meter = new ProgressBar { Value = volume.GetProperty("percent").GetDouble() };
+                double used = volume.GetProperty("percent").GetDouble();
+                var meter = new ProgressBar { Value = used };
                 AutomationProperties.SetName(meter, $"Used space on {path}");
-                var caption = Label($"{path}  ·  {(volume.GetProperty("fixed").GetBoolean() ? "Fixed" : "Removable")}");
-                var status = Caption($"{volume.GetProperty("free")} free of {volume.GetProperty("total")}");
                 var scan = ActionButton("Scan drive", () => ScanAt(path));
                 AutomationProperties.SetName(scan, $"Scan {path}");
-                drives.Children.Add(Card(Row(new FontIcon { Glyph = "\uEDA2", FontSize = 26 },
-                    new StackPanel { Spacing = 8, Children = { caption, status, meter } }, scan)));
+                var type = volume.GetProperty("fixed").GetBoolean() ? "Fixed" : "Removable";
+                cards.Add(Card(new StackPanel
+                {
+                    Spacing = 9,
+                    Children =
+                    {
+                        Row(new FontIcon { Glyph = "\uEDA2" }, Heading(path), RustyUi.Badge(type)),
+                        RustyUi.Cells((Caption("Free"), 1), (RustyUi.Cell(volume.GetProperty("free").ToString(), true), 1)),
+                        RustyUi.Cells((Caption("Capacity"), 1), (RustyUi.Cell(volume.GetProperty("total").ToString(), true), 1)),
+                        meter,
+                        Row(scan, new Grid(), RustyUi.Cell($"{used:N1}% used", true))
+                    }
+                }));
             }
-            if (volumes.GetArrayLength() == 0) drives.Children.Add(Label("No available local volumes."));
+            drives.Children.Add(RustyUi.Tiles(cards, 285, 3));
         }
-        drives.Children.Add(Heading("Choose a local drive"));
-        drives.Children.Add(ActionButton("Read drive capacities", ReadDrives, true));
+        drives.Children.Add(RustyUi.Empty("\uEDA2", "Choose a drive to scan",
+            "Read capacities to compare free space on local drives. This does not scan files."));
         AddPage("Drives", "\uEDA2", new ScrollViewer { Content = drives }, () =>
         {
             refresh = null;
             currentFilter = null;
             return Task.CompletedTask;
-        }, ActionButton("Refresh", ReadDrives));
+        }, ActionButton("Read capacities", ReadDrives, true));
 
         void AddBrowser(string title, string glyph, string area)
         {
@@ -206,18 +245,21 @@ public sealed partial class MainWindow
             string query = "";
             bool ascending = false;
             var sort = new Button { Content = "Largest first" };
-            var status = Caption("");
+            var status = ScanNote("");
             status.VerticalAlignment = VerticalAlignment.Center;
+            AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
             var busy = Row(new ProgressRing { IsActive = true, Width = 26, Height = 26 }, status,
-                ActionButton("Cancel", async () => await CallAsync(new { op = "cancel" })));
+                ActionButton("Cancel (Esc)", async () => await CallAsync(new { op = "cancel" })));
             busy.Visibility = Visibility.Collapsed;
             indicators.Add((busy, status));
-            var filter = new TextBox { PlaceholderText = "Filter by name", MaxLength = 255 };
+            var filter = new TextBox { PlaceholderText = "Filter by name (Ctrl+F)", MaxLength = 255 };
             AutomationProperties.SetName(filter, "Filter by name");
-            var results = new StackPanel { Spacing = 8 };
+            var results = new StackPanel { Spacing = 12 };
             var scroll = new ScrollViewer { Content = results, Padding = new(0, 0, 10, 0) };
-            var top = new StackPanel { Spacing = 10, Children = { busy } };
-            var layout = new Grid { RowSpacing = 10 };
+            var tools = new StackPanel { Spacing = 6, Visibility = Visibility.Collapsed, Margin = new(0, 0, 10, 10) };
+            busy.Margin = new(0, 0, 10, 10);
+            var top = new StackPanel { Children = { busy, tools } };
+            var layout = new Grid();
             layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             layout.RowDefinitions.Add(new RowDefinition());
             Grid.SetRow(scroll, 1);
@@ -225,11 +267,6 @@ public sealed partial class MainWindow
             layout.Children.Add(scroll);
             var minimum = new ComboBox { ItemsSource = new[] { "1 MiB", "10 MiB", "100 MiB" }, SelectedIndex = 0 };
             AutomationProperties.SetName(minimum, "Minimum file size for duplicate checks");
-            if (area == "copies")
-            {
-                top.Children.Add(Row(minimum, Caption("Checks local file contents, skipping other hard links."),
-                    ActionButton("Find duplicates", () => Run(new { op = "compare", mib = new[] { 1, 10, 100 }[minimum.SelectedIndex] }), true)));
-            }
 
             async Task Apply()
             {
@@ -241,10 +278,19 @@ public sealed partial class MainWindow
             if (area != "review")
             {
                 sort.Click += async (_, _) => { ascending = !ascending; await GuardAsync(Apply); };
-                var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                if (area is "map" or "largest") tools.Children.Add(sort);
-                tools.Children.Add(ActionButton("Filter", Apply));
-                top.Children.Add(Row(new FontIcon { Glyph = "\uE721", FontSize = 16 }, filter, tools));
+                ToolTipService.SetToolTip(sort, "Reverse size order");
+                var apply = ActionButton("Filter", Apply);
+                var search = Row(new FontIcon { Glyph = "\uE721", FontSize = 16 }, filter,
+                    area == "copies" ? apply : RustyUi.Toolbar(apply, sort));
+                if (area == "copies")
+                {
+                    var find = ActionButton("Find duplicates", () => Run(new { op = "compare", mib = new[] { 1, 10, 100 }[minimum.SelectedIndex] }), true);
+                    var threshold = Caption("Minimum");
+                    threshold.Margin = new Thickness(0, 8, 0, 0);
+                    tools.Children.Add(RustyUi.Pair(search, RustyUi.Toolbar(threshold, minimum, find), 740, 1.2));
+                    tools.Children.Add(ScanNote("Checks local file contents and skips additional hard links. Keep at least one file from each set."));
+                }
+                else tools.Children.Add(search);
                 filter.KeyDown += async (_, e) =>
                 {
                     if (e.Key == Windows.System.VirtualKey.Enter) await GuardAsync(Apply);
@@ -281,17 +327,21 @@ public sealed partial class MainWindow
                 if (token != render) return;
                 results.Children.Clear();
                 if (toTop) scroll.ChangeView(null, 0, null, true);
-                if (!data.GetProperty("loaded").GetBoolean())
+                bool loaded = data.GetProperty("loaded").GetBoolean();
+                tools.Visibility = ShowIf(loaded && area != "review");
+                if (!loaded)
                 {
-                    results.Children.Add(Card(new StackPanel
+                    results.Children.Add(RustyUi.Empty(glyph, area switch
                     {
-                        Spacing = 10, Children = {
-                            Heading("Where did the space go?"),
-                            new TextBlock { Text = "Scan a local folder to compare sizes and find identical files. Only individually marked files can be moved to the Recycle Bin after review.", TextWrapping = TextWrapping.Wrap },
-                            Caption("Links and online-only items are skipped. Totals use file lengths."),
-                            ActionButton("Choose a folder", Scan, true)
-                        }
-                    }));
+                        "largest" => "Find the largest files across a folder",
+                        "copies" => "Start with a folder scan",
+                        "review" => "No files marked for review",
+                        _ => "Drop a local folder here"
+                    }, area == "copies"
+                        ? "After scanning, choose a minimum file size to compare contents. The scan alone does not read file contents."
+                        : "Scan a folder or drive to compare file sizes. Clear skips links and online-only items. Only individually marked files can be recycled after review."));
+                    var drive = ActionButton("Compare drives", () => { GoTo(4); return Task.CompletedTask; });
+                    results.Children.Add(area == "map" ? drive : RustyUi.Toolbar(ActionButton("Scan folder", Scan, true), drive));
                     return;
                 }
 
@@ -308,99 +358,163 @@ public sealed partial class MainWindow
                 }
                 marks = selected;
                 string plan = $"{selected:N0} in review  ·  {data.GetProperty("planned")}";
+                var rows = data.GetProperty("rows").EnumerateArray().ToArray();
                 var summary = new StackPanel { Spacing = 6 };
+                var options = new StackPanel { Spacing = 8 };
                 var location = new TextBlock { Text = data.GetProperty("path").GetString(), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+                var totals = Heading(area == "review" ? plan :
+                    $"{data.GetProperty("size")}  ·  {data.GetProperty("files").GetInt32():N0} files");
+                totals.TextWrapping = TextWrapping.Wrap;
+                summary.Children.Add(totals);
                 summary.Children.Add(area == "map" && folder != 0
                     ? Row(ActionButton("Up", () => Open(data.GetProperty("parent").GetInt32())), location, ActionButton("Root", () => Open(0)))
                     : location);
-                summary.Children.Add(Heading(area == "review" ? plan :
-                    $"{data.GetProperty("size")}  ·  {data.GetProperty("files").GetInt32():N0} files"));
                 if (data.GetProperty("limited").GetBoolean())
-                    summary.Children.Add(Label("Partial scan: reached the item or file name limit."));
-                summary.Children.Add(Caption($"{data.GetProperty("skipped")} skipped in scan  ·  {data.GetProperty("elapsed").GetDouble():N1} s  ·  File lengths, not space recoverable"));
+                    summary.Children.Add(new TextBlock { Text = "Partial scan: reached the item or file name limit.", TextWrapping = TextWrapping.Wrap });
+                summary.Children.Add(ScanNote($"{data.GetProperty("skipped")} skipped in scan  ·  {data.GetProperty("elapsed").GetDouble():N1} s  ·  File lengths, not recoverable space"));
                 var copies = data.GetProperty("copies");
                 if (area == "copies" && copies.ValueKind != JsonValueKind.Null)
-                    summary.Children.Add(Label($"{copies.GetProperty("sets")} sets  ·  {copies.GetProperty("size")} in extra copies  ·  ≥ {copies.GetProperty("mib")} MiB  ·  {copies.GetProperty("skipped")} skipped"));
+                {
+                    var matches = Heading($"{copies.GetProperty("sets")} sets  ·  {copies.GetProperty("size")} in extra copies");
+                    matches.TextWrapping = TextWrapping.Wrap;
+                    options.Children.Add(matches);
+                    options.Children.Add(ScanNote($"Compared files ≥ {copies.GetProperty("mib")} MiB  ·  {copies.GetProperty("skipped")} skipped"));
+                }
+                StackPanel? confirmation = null;
                 if (area == "review")
                 {
-                    summary.Children.Add(Caption("Review includes all marked paths. Recheck the files and retained copies before recycling."));
+                    options.Children.Add(ScanNote("Review includes all marks, even those hidden by filters. Recheck files and retained copies before recycling."));
                     if (selected > 0)
                     {
-                        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                        actions.Children.Add(ActionButton("Recheck files", async () =>
+                        var recheck = ActionButton("Recheck files", async () =>
                         {
                             var checkedFiles = await CallAsync(new { op = "check" });
                             changed = checkedFiles.GetProperty("changed").EnumerateArray().Select(v => v.GetInt32()).ToHashSet();
                             checkedList = changed.Count == 0 ? checkedFiles : null;
                             await Load();
-                        }, true));
-                        actions.Children.Add(ActionButton("Clear review", async () =>
+                        }, true);
+                        var clear = ActionButton("Clear review", async () =>
                         {
                             if (!await ConfirmAsync("Clear the list?", "Only your review marks will be removed.", "Clear list")) return;
                             await CallAsync(new { op = "clear" });
                             changed = null;
                             checkedList = null;
                             await Load();
-                        }));
-                        summary.Children.Add(actions);
-                        if (changed?.Count > 0) summary.Children.Add(Label($"{changed.Count} changed, protected or missing a retained copy. Unmark or rescan."));
+                        });
+                        options.Children.Add(RustyUi.Toolbar(recheck, clear));
+                        if (changed?.Count > 0) options.Children.Add(new TextBlock
+                        {
+                            Text = $"{changed.Count} changed, protected or missing a retained copy. Unmark these files or clear the review and rescan.",
+                            TextWrapping = TextWrapping.Wrap
+                        });
                         if (checkedList is JsonElement reviewed && data.GetProperty("ticket").ValueKind == JsonValueKind.Number &&
                             reviewed.GetProperty("ticket").GetUInt64() == revision)
                         {
                             var all = new StackPanel { Spacing = 5 };
                             foreach (var path in reviewed.GetProperty("paths").EnumerateArray())
                                 all.Children.Add(new TextBlock { Text = path.GetString(), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
-                            summary.Children.Add(Heading("All files to move"));
-                            summary.Children.Add(new ScrollViewer { Content = all, MaxHeight = 230 });
                             var acknowledge = new CheckBox { Content = $"I reviewed all {selected} files." };
                             var move = ActionButton("Move to Recycle Bin…", () => Recycle(revision, plan));
                             move.IsEnabled = false;
                             acknowledge.Click += (_, _) => move.IsEnabled = acknowledge.IsChecked == true;
-                            summary.Children.Add(acknowledge);
-                            summary.Children.Add(move);
+                            confirmation = new StackPanel
+                            {
+                                Spacing = 10,
+                                Children =
+                                {
+                                    Heading("All files to move"),
+                                    RustyUi.Inset(new ScrollViewer { Content = all, MaxHeight = 230 }),
+                                    RustyUi.Toolbar(acknowledge, move)
+                                }
+                            };
                         }
                     }
                 }
-                else summary.Children.Add(Row(ActionButton(plan, () => { GoTo(3); return Task.CompletedTask; }),
-                    new Grid(), ActionButton("Rescan", () => ScanAt(data.GetProperty("root").GetString()!))));
-                results.Children.Add(Card(summary));
+                else options.Children.Add(RustyUi.Toolbar(ActionButton(plan, () => { GoTo(3); return Task.CompletedTask; }),
+                    ActionButton("Rescan", () => ScanAt(data.GetProperty("root").GetString()!))));
 
-                var rows = data.GetProperty("rows").EnumerateArray().ToArray();
                 if (area == "map" && !ascending && query.Length == 0 && page == 0 && data.GetProperty("bytes").GetDouble() > 0)
-                    results.Children.Add(SpaceMap(rows, data.GetProperty("bytes").GetDouble(), Open, Toggle));
+                {
+                    summary.Children.Add(options);
+                    summary.Children.Add(ScanNote("Open a folder tile to explore it. Select a file tile to mark or unmark it."));
+                    var map = SpaceMap(rows, data.GetProperty("bytes").GetDouble(), Open, Toggle);
+                    results.Children.Add(Card(RustyUi.Pair(summary, map, 810, .65)));
+                }
+                else results.Children.Add(Card(RustyUi.Pair(summary, options, 700, 1.2)));
+                if (confirmation != null) results.Children.Add(Card(confirmation));
                 if (rows.Length == 0)
                 {
-                    results.Children.Add(Caption(area switch
+                    if (area == "review")
                     {
-                        "review" => "Add individual files from the map, large files or duplicates.",
-                        "copies" when copies.ValueKind == JsonValueKind.Null => "Choose a minimum size and select Find duplicates to read matching candidates.",
-                        _ => "No matching entries."
-                    }));
+                        results.Children.Add(RustyUi.Empty(glyph, "No files marked", "Mark individual files from the space map, large files or duplicates."));
+                        results.Children.Add(RustyUi.Toolbar(
+                            ActionButton("Browse space map", () => { GoTo(0); return Task.CompletedTask; }),
+                            ActionButton("See large files", () => { GoTo(1); return Task.CompletedTask; })));
+                    }
+                    else if (query.Length > 0)
+                    {
+                        results.Children.Add(RustyUi.Empty("\uE721", "No matching entries", "Try a shorter name or clear the filter."));
+                        results.Children.Add(ActionButton("Clear filter", () => { filter.Text = ""; return Apply(); }));
+                    }
+                    else if (area == "copies")
+                        results.Children.Add(copies.ValueKind == JsonValueKind.Null
+                            ? RustyUi.Empty(glyph, "Ready to compare", "Choose a minimum size and select Find duplicates to read matching candidates.")
+                            : RustyUi.Empty(glyph, "No matching copies", "No identical files were found at the last minimum size. Try another size or scan a different folder."));
+                    else results.Children.Add(RustyUi.Empty(glyph, "No entries to show", "Scan another folder or check whether any items were skipped."));
                     return;
                 }
-                results.Children.Add(Caption($"{count:N0} entries  ·  Page {page + 1} of {(count + 39) / 40}"));
+                FrameworkElement Pager()
+                {
+                    var range = Caption($"{count:N0} entries  ·  Page {page + 1:N0} of {(count + 39) / 40:N0}");
+                    if (count <= 40) return range;
+                    var previous = IconButton("\uE76B", "Previous page");
+                    var next = IconButton("\uE76C", "Next page");
+                    previous.IsEnabled = page > 0;
+                    next.IsEnabled = data.GetProperty("more").GetBoolean();
+                    int current = page;
+                    previous.Click += async (_, _) => { page = current - 1; await GuardAsync(() => Load()); };
+                    next.Click += async (_, _) => { page = current + 1; await GuardAsync(() => Load()); };
+                    return RustyUi.Toolbar(range, previous, next);
+                }
+                var table = new StackPanel { Spacing = 3 };
+                bool showGroup = area == "copies" || rows.Any(item => item.GetProperty("group").ValueKind == JsonValueKind.Number);
+                string? detailHeader = area == "map" ? "Contents" : showGroup ? "Copy set" : null;
+                var header = RustyUi.Inset(FileLine("", Caption(area == "map" ? "Name" : "Name and location"), detailHeader,
+                    "Size", Caption("Actions"), header: true));
+                header.Padding = new Thickness(0);
+                table.Children.Add(Pager());
+                table.Children.Add(header);
                 foreach (var item in rows)
                 {
                     int id = item.GetProperty("id").GetInt32();
                     bool dir = item.GetProperty("folder").GetBoolean();
                     var name = item.GetProperty("name").GetString()!;
                     var group = item.GetProperty("group");
-                    var info = new StackPanel { Spacing = 3 };
-                    info.Children.Add(Label(name));
-                    string detail = dir ? $"  ·  {item.GetProperty("files")} files" : group.ValueKind == JsonValueKind.Number ? $"  ·  Copy set {group}" : "";
-                    info.Children.Add(Caption($"{item.GetProperty("size")}{detail}"));
+                    var info = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+                    info.Children.Add(RustyUi.Cell(name));
+                    string? detail = dir ? $"{item.GetProperty("files")} files" : group.ValueKind == JsonValueKind.Number
+                        ? $"Set {group}" : detailHeader == null ? null : "";
                     if (area != "map")
-                        info.Children.Add(new TextBlock { Text = item.GetProperty("path").GetString(), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
-                    if (changed?.Contains(id) == true) info.Children.Add(Label("Review again: changed or unavailable"));
+                    {
+                        var path = ScanNote(item.GetProperty("path").GetString()!);
+                        path.IsTextSelectionEnabled = true;
+                        info.Children.Add(path);
+                    }
+                    if (changed?.Contains(id) == true) info.Children.Add(ScanNote("Review again: changed or unavailable"));
                     FrameworkElement action;
                     if (dir) action = ActionButton("Open", () => Open(id));
                     else if (!item.GetProperty("eligible").GetBoolean()) action = Caption("Read only");
-                    else action = ActionButton(item.GetProperty("selected").GetBoolean() ? "Unmark" : "Mark", () => Toggle(id));
+                    else
+                    {
+                        bool marked = item.GetProperty("selected").GetBoolean();
+                        action = ActionButton(marked ? "Unmark" : "Mark", () => Toggle(id), marked && area != "review");
+                    }
+                    action.MinWidth = 84;
                     if (action is Button b) AutomationProperties.SetName(b, $"{b.Content} {name}");
                     var reveal = IconButton("\uE8DA", $"Show {name} in Explorer");
                     reveal.Click += async (_, _) => await GuardAsync(() => Reveal(id, revision));
-                    var entry = Card(Row(new FontIcon { Glyph = dir ? "\uE8B7" : "\uE8A5" }, info,
-                        new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { reveal, action } }));
+                    var entry = FileLine(dir ? "\uE8B7" : "\uE8A5", info, detail, item.GetProperty("size").ToString(),
+                        RustyUi.Toolbar(reveal, action));
                     var locate = new MenuFlyoutItem { Text = "Show in Explorer" };
                     locate.Click += async (_, _) => await GuardAsync(() => Reveal(id, revision));
                     var menu = new MenuFlyout { Items = { locate } };
@@ -415,12 +529,12 @@ public sealed partial class MainWindow
                         menu.Items.Add(containing);
                     }
                     entry.ContextFlyout = menu;
-                    results.Children.Add(entry);
+                    table.Children.Add(entry);
                 }
-                var pages = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                if (page > 0) pages.Children.Add(ActionButton("Previous", () => { page--; return Load(); }));
-                if (data.GetProperty("more").GetBoolean()) pages.Children.Add(ActionButton("Next", () => { page++; return Load(); }));
-                results.Children.Add(pages);
+                if (count > 40) table.Children.Add(Pager());
+                var listing = Card(table);
+                listing.Padding = new Thickness(10, 8, 10, 8);
+                results.Children.Add(listing);
             }
 
             AddPage(title, glyph, layout, () =>
@@ -446,11 +560,20 @@ public sealed partial class MainWindow
             if (end - start == 1)
             {
                 var tile = tiles[start];
-                var label = Label(tile.Name);
-                label.FontSize = 13;
+                var label = new TextBlock
+                {
+                    Text = tile.Selected ? $"✓ {tile.Name}" : tile.Name,
+                    FontSize = 13, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis,
+                    TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                };
                 FrameworkElement block;
                 string title = tile.Name;
-                if (!tile.Folder && !tile.Eligible) block = Card(label);
+                if (!tile.Folder && !tile.Eligible)
+                {
+                    var readOnly = RustyUi.Inset(label);
+                    readOnly.Padding = new Thickness(3);
+                    block = readOnly;
+                }
                 else
                 {
                     string verb = tile.Folder ? "Open" : tile.Selected ? "Unmark" : "Mark for review";
@@ -460,6 +583,7 @@ public sealed partial class MainWindow
                     button.HorizontalAlignment = HorizontalAlignment.Stretch;
                     button.VerticalAlignment = VerticalAlignment.Stretch;
                     button.MinWidth = button.MinHeight = 0;
+                    button.Padding = new Thickness(3);
                     AutomationProperties.SetName(button, title);
                     block = button;
                 }
@@ -485,8 +609,8 @@ public sealed partial class MainWindow
             grid.Children.Add(next);
             return grid;
         }
-        var map = Layout(0, tiles.Count, 720, 196);
-        map.Height = 196;
+        var map = Layout(0, tiles.Count, 540, 212);
+        map.Height = 212;
         return map;
     }
 }
